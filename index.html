@@ -12,14 +12,51 @@
     width: 100%; height: 100%;
     background: #ffffff;
     overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
+
+  /* ---------- link box ---------- */
+  #top {
+    position: fixed; left: 0; right: 0; top: 0;
+    z-index: 20;
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 12px;
+    background: rgba(255,255,255,.94);
+    border-bottom: 1px solid #e6e6e6;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  #url {
+    flex: 1; min-width: 0;
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid #dcdcdc;
+    border-radius: 999px;
+    background: #fafafa;
+    color: #111;
+    font-size: 14px;
+    outline: none;
+  }
+  #url:focus { border-color: #9aa0a6; background: #fff; }
+  #load {
+    height: 42px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 999px;
+    background: #111;
+    color: #fff;
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+  }
+  #load:active { transform: scale(.96); }
+
+  /* ---------- stage ---------- */
   #stage {
-    position: fixed; inset: 0;
+    position: fixed; inset: 62px 0 0 0;
     background: #ffffff;
     overflow: hidden;
     touch-action: none;
     cursor: grab;
-    display: flex; align-items: center; justify-content: center;
   }
   #stage.dragging { cursor: grabbing; }
 
@@ -33,18 +70,25 @@
     -webkit-user-drag: none;
     -webkit-touch-callout: none;
     will-change: transform;
-    background: #ffffff;
   }
   #photo.hidden { display: none; }
 
-  #missing {
+  #msg {
     display: none;
-    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: #666; text-align: center; padding: 24px;
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: 80%; max-width: 420px;
+    text-align: center;
+    font-size: 15px; line-height: 1.6;
+    color: #777;
   }
-  #missing code { color: #111; background: #f2f2f2; padding: 2px 6px; border-radius: 6px; }
+  #msg code {
+    color: #111; background: #f2f2f2;
+    padding: 2px 6px; border-radius: 6px;
+    word-break: break-all;
+  }
 
-  /* ---- controls ---- */
+  /* ---------- controls ---------- */
   #bar {
     position: fixed;
     left: 50%; bottom: 18px;
@@ -66,7 +110,7 @@
     border-radius: 999px;
     background: #f4f4f4;
     color: #111;
-    font: 600 15px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px; font-weight: 600;
     cursor: pointer;
     transition: background .15s ease, transform .1s ease;
   }
@@ -76,22 +120,20 @@
 
   #zoomLabel {
     min-width: 52px; text-align: center;
-    font: 600 13px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: #444;
+    font-size: 13px; font-weight: 600; color: #444;
     user-select: none;
   }
 
   #hint {
     position: fixed;
-    top: 14px; left: 50%;
+    left: 50%; bottom: 78px;
     transform: translateX(-50%);
     padding: 7px 14px;
     border-radius: 999px;
     background: rgba(255,255,255,.92);
     border: 1px solid #e3e3e3;
     box-shadow: 0 4px 16px rgba(0,0,0,.08);
-    font: 500 12.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: #555;
+    font-size: 12.5px; font-weight: 500; color: #555;
     z-index: 10;
     transition: opacity .5s ease;
     pointer-events: none;
@@ -102,12 +144,15 @@
 </head>
 <body>
 
+<div id="top">
+  <input id="url" type="url" spellcheck="false" autocomplete="off"
+         placeholder="ছবির লিংক এখানে বসান" aria-label="ছবির লিংক">
+  <button id="load">Load</button>
+</div>
+
 <div id="stage">
   <img id="photo" alt="ছবি">
-  <div id="missing">
-    ছবি পাওয়া যায়নি।<br>
-    <code>images</code> ফোল্ডারে যেকোনো নামে একটা ছবি রাখুন।
-  </div>
+  <div id="msg">ছবি লোড হয়নি। লিংকটা ঠিক আছে কিনা দেখো।</div>
 </div>
 
 <div id="hint">ডাবল ট্যাপ = ১০০% · দুই আঙুলে জুম</div>
@@ -124,9 +169,13 @@
 (function () {
   var stage  = document.getElementById('stage');
   var photo  = document.getElementById('photo');
-  var missing= document.getElementById('missing');
+  var msg    = document.getElementById('msg');
   var hint   = document.getElementById('hint');
   var label  = document.getElementById('zoomLabel');
+  var urlBox = document.getElementById('url');
+
+  /* ---- the link that sits in the box until it is replaced ---- */
+  var SAMPLE = 'https://placehold.co/1080x2400/ffffff/b0b0b0/png?text=Put+your+image+link+here';
 
   var iw = 0, ih = 0;      // natural pixel size of the picture
   var scale = 1;           // current scale (1 = real pixels)
@@ -169,79 +218,49 @@
     apply();
   }
 
-  // ---- find whatever picture is in the images folder ----
-  var REPO = 'sohel622/Aadhar-card';
-  var IMG_RE = /\.(png|jpe?g|webp|gif|avif|bmp)$/i;
-
-  function probe(path) {
-    return new Promise(function (resolve) {
-      var t = new Image();
-      t.onload = function () { resolve(path); };
-      t.onerror = function () { resolve(null); };
-      t.src = path;
-    });
+  // ---- load a picture from a link ----
+  function showMissing() {
+    photo.classList.add('hidden');
+    msg.style.display = 'block';
   }
 
-  // files that must never be shown on this page
-  var SKIP = ['1798813825889.png'];
-
-  function pickName(list) {
-    var names = list
-      .filter(function (n) { return IMG_RE.test(n) && SKIP.indexOf(n) === -1; })
-      .sort();
-    var photo = names.filter(function (n) { return /^photo\./i.test(n); });
-    if (photo.length) return photo[0];   // a file named photo.* always wins
-    return names.length ? names[0] : null;
+  function showPicture() {
+    msg.style.display = 'none';
+    photo.classList.remove('hidden');
   }
 
-  function findPicture() {
-    var api = 'https://api.github.com/repos/' + REPO + '/contents/images?nocache=' + Date.now();
-    return fetch(api, { headers: { 'Accept': 'application/vnd.github+json' } })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .catch(function () { return null; })
-      .then(function (data) {
-        if (Array.isArray(data)) {
-          var names = data.filter(function (f) { return f.type === 'file'; })
-                          .map(function (f) { return f.name; });
-          var n = pickName(names);
-          if (n) return 'images/' + n;
-        }
-        return null;
-      })
-      .then(function (path) {
-        if (path) return path;
-        // fallback when the API is unavailable: try the usual names
-        var guesses = ['photo.jpg', 'photo.png', 'photo.jpeg', 'photo.webp'];
-        return guesses.reduce(function (chain, name) {
-          return chain.then(function (found) {
-            return found ? found : probe('images/' + name);
-          });
-        }, Promise.resolve(null));
-      });
+  function loadUrl(link) {
+    link = (link || '').trim();
+    if (!link) return;
+    showPicture();
+    photo.removeAttribute('src');
+    photo.src = link;
+    try { localStorage.setItem('photoUrl', link); } catch (e) {}
   }
 
-  // ---- load ----
-  function onReady() {
+  photo.addEventListener('load', function () {
+    showPicture();
     iw = photo.naturalWidth || 1080;
-    ih = photo.naturalHeight || 2408;
+    ih = photo.naturalHeight || 1920;
     photo.width = iw;
     photo.height = ih;
     fitView();
     setTimeout(function () { hint.classList.add('gone'); }, 2600);
-  }
+  });
 
-  function showMissing() {
-    photo.classList.add('hidden');
-    missing.style.display = 'block';
-    document.getElementById('bar').style.display = 'none';
-  }
-
-  photo.addEventListener('load', onReady);
   photo.addEventListener('error', showMissing);
 
-  findPicture().then(function (path) {
-    if (!path) { showMissing(); return; }
-    photo.src = path;
+  document.getElementById('load').addEventListener('click', function () {
+    loadUrl(urlBox.value);
+    urlBox.blur();
+  });
+
+  urlBox.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      loadUrl(urlBox.value);
+      urlBox.blur();
+    }
   });
 
   window.addEventListener('resize', function () {
@@ -253,20 +272,15 @@
   });
 
   // ---- buttons ----
-  document.getElementById('in').addEventListener('click', function () {
-    zoomTo(scale * 1.25, true);
-  });
-  document.getElementById('out').addEventListener('click', function () {
-    zoomTo(scale / 1.25, true);
-  });
+  document.getElementById('in').addEventListener('click', function () { zoomTo(scale * 1.25); });
+  document.getElementById('out').addEventListener('click', function () { zoomTo(scale / 1.25); });
   document.getElementById('fit').addEventListener('click', fitView);
   document.getElementById('real').addEventListener('click', realSize);
 
   // ---- wheel zoom ----
   stage.addEventListener('wheel', function (e) {
     e.preventDefault();
-    var factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-    zoomTo(scale * factor, true);
+    zoomTo(scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12));
   }, { passive: false });
 
   // ---- pointer: drag to pan, pinch to zoom ----
@@ -304,7 +318,7 @@
     if (pointers.size === 2) {
       var p = Array.from(pointers.values());
       var d = dist(p[0], p[1]);
-      if (startDist > 0) zoomTo(startScale * (d / startDist), true);
+      if (startDist > 0) zoomTo(startScale * (d / startDist));
       return;
     }
 
@@ -314,8 +328,7 @@
       lastX = e.clientX; lastY = e.clientY;
       moved += Math.abs(dx) + Math.abs(dy);
 
-      // only pan when the picture is bigger than the screen
-      if (scale > fit * 1.01) {
+      if (scale > fit * 1.01) {      // pan only when the picture is bigger than the screen
         tx += dx; ty += dy;
         apply();
       }
@@ -341,14 +354,14 @@
     else fitView();
   }
 
-  // double click (desktop)
-  stage.addEventListener('dblclick', function (e) {
-    e.preventDefault();
-    toggleZoom();
-  });
-
-  // block native image drag
+  stage.addEventListener('dblclick', function (e) { e.preventDefault(); toggleZoom(); });
   photo.addEventListener('dragstart', function (e) { e.preventDefault(); });
+
+  // ---- start: the saved link, else the sample link ----
+  var saved = '';
+  try { saved = localStorage.getItem('photoUrl') || ''; } catch (e) {}
+  urlBox.value = saved || SAMPLE;
+  loadUrl(urlBox.value);
 })();
 </script>
 </body>

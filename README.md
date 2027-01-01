@@ -1,32 +1,25 @@
 # Photo Viewer
 
-A single-file HTML page that shows the picture kept in the `images` folder on a
-plain white background. Zoom out, zoom in, and tap **1:1** to see the picture
-at its real pixel size.
+A single-file HTML page that shows one picture on a plain white background.
+The picture comes from a link you paste in the box at the top.
 
-## Where the picture goes
+## How it works
 
-```
-Aadhar-card/
-├── index.html          <- the whole page (single file)
-└── images/
-    └── any-name.png    <- put your picture here, any name works
-```
+- At the top there is a link box. It already holds a **sample link**
+  (a grey placeholder picture). Cut that text out and paste your own image link
+  instead, then press **Load** (or Enter).
+- The link is remembered in the browser, so the page opens with your picture
+  next time too.
+- Any image link works: `https://...` pointing straight at a `.jpg`, `.png`,
+  `.webp`, `.gif` file. A GitHub "raw" link works as well, for example
+  `https://raw.githubusercontent.com/<user>/<repo>/main/images/<file>.png`
 
-The page finds the picture by itself: it reads the `images` folder through the
-GitHub API and shows the image file inside it. `.png`, `.jpg`, `.jpeg`, `.webp`,
-`.gif`, `.avif` and `.bmp` are all accepted.
-
-- If there is a file named `photo.*`, that one is used first.
-- Otherwise the first image by name is used.
-- No renaming and no editing of `index.html` is needed when you add or swap a picture.
-
-## How to use
+## Controls
 
 - Scroll wheel / pinch with two fingers -> zoom
 - Drag -> pan while zoomed in
 - Double tap (or double click) -> switch between fit and 1:1 real size
-- Buttons at the bottom: **−** / **+** / **Fit** / **1:1**
+- Bottom bar: **−** / **+** / **Fit** / **1:1**
 
 ## Open it
 
