@@ -1,0 +1,12 @@
+# ------------------------------------------------------------------
+#  Put your live image link on the line below this comment block.
+#  The page reads the first line that is not empty and does not
+#  start with '#'. Nothing there = the page stays completely blank.
+#
+#  Sample picture in this folder (uncomment to try it):
+#  https://raw.githubusercontent.com/sohel622/Aadhar-card/main/images/sample.png
+#
+#  A Supabase public link works too, for example:
+#  https://<project>.supabase.co/storage/v1/object/public/<bucket>/<file>.png
+# ------------------------------------------------------------------
+

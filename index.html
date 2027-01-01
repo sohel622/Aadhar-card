@@ -15,44 +15,8 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
 
-  /* ---------- link box ---------- */
-  #top {
-    position: fixed; left: 0; right: 0; top: 0;
-    z-index: 20;
-    display: flex; align-items: center; gap: 8px;
-    padding: 10px 12px;
-    background: rgba(255,255,255,.94);
-    border-bottom: 1px solid #e6e6e6;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-  }
-  #url {
-    flex: 1; min-width: 0;
-    height: 42px;
-    padding: 0 14px;
-    border: 1px solid #dcdcdc;
-    border-radius: 999px;
-    background: #fafafa;
-    color: #111;
-    font-size: 14px;
-    outline: none;
-  }
-  #url:focus { border-color: #9aa0a6; background: #fff; }
-  #load {
-    height: 42px;
-    padding: 0 18px;
-    border: 0;
-    border-radius: 999px;
-    background: #111;
-    color: #fff;
-    font-size: 14px; font-weight: 600;
-    cursor: pointer;
-  }
-  #load:active { transform: scale(.96); }
-
-  /* ---------- stage ---------- */
   #stage {
-    position: fixed; inset: 62px 0 0 0;
+    position: fixed; inset: 0;
     background: #ffffff;
     overflow: hidden;
     touch-action: none;
@@ -73,27 +37,16 @@
   }
   #photo.hidden { display: none; }
 
-  #msg {
-    display: none;
-    position: absolute; left: 50%; top: 50%;
-    transform: translate(-50%, -50%);
-    width: 80%; max-width: 420px;
-    text-align: center;
-    font-size: 15px; line-height: 1.6;
-    color: #777;
-  }
-  #msg code {
-    color: #111; background: #f2f2f2;
-    padding: 2px 6px; border-radius: 6px;
-    word-break: break-all;
-  }
+  /* ---- controls: hidden until a picture is on screen ---- */
+  #bar, #hint { display: none; }
+  body.has-image #bar { display: flex; }
+  body.has-image #hint { display: block; }
 
-  /* ---------- controls ---------- */
   #bar {
     position: fixed;
     left: 50%; bottom: 18px;
     transform: translateX(-50%);
-    display: flex; align-items: center; gap: 6px;
+    align-items: center; gap: 6px;
     padding: 6px;
     background: rgba(255,255,255,.92);
     border: 1px solid #e3e3e3;
@@ -144,15 +97,8 @@
 </head>
 <body>
 
-<div id="top">
-  <input id="url" type="url" spellcheck="false" autocomplete="off"
-         placeholder="ছবির লিংক এখানে বসান" aria-label="ছবির লিংক">
-  <button id="load">Load</button>
-</div>
-
 <div id="stage">
   <img id="photo" alt="ছবি">
-  <div id="msg">ছবি লোড হয়নি। লিংকটা ঠিক আছে কিনা দেখো।</div>
 </div>
 
 <div id="hint">ডাবল ট্যাপ = ১০০% · দুই আঙুলে জুম</div>
@@ -167,15 +113,15 @@
 
 <script>
 (function () {
-  var stage  = document.getElementById('stage');
-  var photo  = document.getElementById('photo');
-  var msg    = document.getElementById('msg');
-  var hint   = document.getElementById('hint');
-  var label  = document.getElementById('zoomLabel');
-  var urlBox = document.getElementById('url');
+  var stage = document.getElementById('stage');
+  var photo = document.getElementById('photo');
+  var hint  = document.getElementById('hint');
+  var label = document.getElementById('zoomLabel');
 
-  /* ---- the link that sits in the box until it is replaced ---- */
-  var SAMPLE = 'https://placehold.co/1080x2400/ffffff/b0b0b0/png?text=Put+your+image+link+here';
+  /* The link lives in the repo: images/link.txt
+     First line that is not empty and does not start with '#' is the picture link.
+     Nothing there -> the page stays completely blank white. */
+  var LINK_FILE = 'images/link.txt';
 
   var iw = 0, ih = 0;      // natural pixel size of the picture
   var scale = 1;           // current scale (1 = real pixels)
@@ -218,53 +164,48 @@
     apply();
   }
 
-  // ---- load a picture from a link ----
-  function showMissing() {
+  function hideEverything() {
     photo.classList.add('hidden');
-    msg.style.display = 'block';
+    document.body.classList.remove('has-image');
   }
 
-  function showPicture() {
-    msg.style.display = 'none';
-    photo.classList.remove('hidden');
-  }
-
-  function loadUrl(link) {
-    link = (link || '').trim();
-    if (!link) return;
-    showPicture();
-    photo.removeAttribute('src');
-    photo.src = link;
-    try { localStorage.setItem('photoUrl', link); } catch (e) {}
+  // ---- read the link out of images/link.txt ----
+  function readLink() {
+    var url = LINK_FILE + '?t=' + Date.now();
+    return fetch(url, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .catch(function () { return ''; })
+      .then(function (text) {
+        var lines = (text || '').split(/\r?\n/);
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i].trim();
+          if (line && line.charAt(0) !== '#') return line;
+        }
+        return '';
+      });
   }
 
   photo.addEventListener('load', function () {
-    showPicture();
+    photo.classList.remove('hidden');
+    document.body.classList.add('has-image');
     iw = photo.naturalWidth || 1080;
     ih = photo.naturalHeight || 1920;
     photo.width = iw;
     photo.height = ih;
     fitView();
+    hint.classList.remove('gone');
     setTimeout(function () { hint.classList.add('gone'); }, 2600);
   });
 
-  photo.addEventListener('error', showMissing);
+  photo.addEventListener('error', hideEverything);
 
-  document.getElementById('load').addEventListener('click', function () {
-    loadUrl(urlBox.value);
-    urlBox.blur();
-  });
-
-  urlBox.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      loadUrl(urlBox.value);
-      urlBox.blur();
-    }
+  readLink().then(function (link) {
+    if (!link) { hideEverything(); return; }   // no link -> blank white page
+    photo.src = link;
   });
 
   window.addEventListener('resize', function () {
-    if (!iw) return;
+    if (!iw || photo.classList.contains('hidden')) return;
     var wasFit = Math.abs(scale - fit) < 0.0001;
     computeFit();
     if (wasFit) { scale = fit; resetPan(); }
@@ -279,6 +220,7 @@
 
   // ---- wheel zoom ----
   stage.addEventListener('wheel', function (e) {
+    if (photo.classList.contains('hidden')) return;
     e.preventDefault();
     zoomTo(scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12));
   }, { passive: false });
@@ -295,6 +237,7 @@
   }
 
   stage.addEventListener('pointerdown', function (e) {
+    if (photo.classList.contains('hidden')) return;
     stage.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -356,12 +299,6 @@
 
   stage.addEventListener('dblclick', function (e) { e.preventDefault(); toggleZoom(); });
   photo.addEventListener('dragstart', function (e) { e.preventDefault(); });
-
-  // ---- start: the saved link, else the sample link ----
-  var saved = '';
-  try { saved = localStorage.getItem('photoUrl') || ''; } catch (e) {}
-  urlBox.value = saved || SAMPLE;
-  loadUrl(urlBox.value);
 })();
 </script>
 </body>
