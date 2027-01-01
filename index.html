@@ -103,10 +103,10 @@
 <body>
 
 <div id="stage">
-  <img id="photo" alt="ছবি" src="images/photo.jpg">
+  <img id="photo" alt="ছবি">
   <div id="missing">
     ছবি পাওয়া যায়নি।<br>
-    <code>images/photo.jpg</code> ফাইলটা রিপোজিটরিতে রাখুন।
+    <code>images</code> ফোল্ডারে যেকোনো নামে একটা ছবি রাখুন।
   </div>
 </div>
 
@@ -169,6 +169,57 @@
     apply();
   }
 
+  // ---- find whatever picture is in the images folder ----
+  var REPO = 'sohel622/Aadhar-card';
+  var IMG_RE = /\.(png|jpe?g|webp|gif|avif|bmp)$/i;
+
+  function probe(path) {
+    return new Promise(function (resolve) {
+      var t = new Image();
+      t.onload = function () { resolve(path); };
+      t.onerror = function () { resolve(null); };
+      t.src = path;
+    });
+  }
+
+  // files that must never be shown on this page
+  var SKIP = ['1798813825889.png'];
+
+  function pickName(list) {
+    var names = list
+      .filter(function (n) { return IMG_RE.test(n) && SKIP.indexOf(n) === -1; })
+      .sort();
+    var photo = names.filter(function (n) { return /^photo\./i.test(n); });
+    if (photo.length) return photo[0];   // a file named photo.* always wins
+    return names.length ? names[0] : null;
+  }
+
+  function findPicture() {
+    var api = 'https://api.github.com/repos/' + REPO + '/contents/images?nocache=' + Date.now();
+    return fetch(api, { headers: { 'Accept': 'application/vnd.github+json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (data) {
+        if (Array.isArray(data)) {
+          var names = data.filter(function (f) { return f.type === 'file'; })
+                          .map(function (f) { return f.name; });
+          var n = pickName(names);
+          if (n) return 'images/' + n;
+        }
+        return null;
+      })
+      .then(function (path) {
+        if (path) return path;
+        // fallback when the API is unavailable: try the usual names
+        var guesses = ['photo.jpg', 'photo.png', 'photo.jpeg', 'photo.webp'];
+        return guesses.reduce(function (chain, name) {
+          return chain.then(function (found) {
+            return found ? found : probe('images/' + name);
+          });
+        }, Promise.resolve(null));
+      });
+  }
+
   // ---- load ----
   function onReady() {
     iw = photo.naturalWidth || 1080;
@@ -179,13 +230,18 @@
     setTimeout(function () { hint.classList.add('gone'); }, 2600);
   }
 
-  if (photo.complete && photo.naturalWidth) onReady();
-  else photo.addEventListener('load', onReady);
-
-  photo.addEventListener('error', function () {
+  function showMissing() {
     photo.classList.add('hidden');
     missing.style.display = 'block';
     document.getElementById('bar').style.display = 'none';
+  }
+
+  photo.addEventListener('load', onReady);
+  photo.addEventListener('error', showMissing);
+
+  findPicture().then(function (path) {
+    if (!path) { showMissing(); return; }
+    photo.src = path;
   });
 
   window.addEventListener('resize', function () {

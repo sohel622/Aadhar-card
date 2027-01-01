@@ -1,7 +1,8 @@
 # Photo Viewer
 
-A single-file HTML page that shows one picture on a plain white background.
-Zoom out, zoom in, and tap **1:1** to see the picture at its real pixel size.
+A single-file HTML page that shows the picture kept in the `images` folder on a
+plain white background. Zoom out, zoom in, and tap **1:1** to see the picture
+at its real pixel size.
 
 ## Where the picture goes
 
@@ -9,11 +10,16 @@ Zoom out, zoom in, and tap **1:1** to see the picture at its real pixel size.
 Aadhar-card/
 ├── index.html          <- the whole page (single file)
 └── images/
-    └── photo.jpg       <- put your picture here
+    └── any-name.png    <- put your picture here, any name works
 ```
 
-Replace `images/photo.jpg` with your own picture, keeping the same file name.
-If you use a different name, change the `src` of `<img id="photo">` in `index.html`.
+The page finds the picture by itself: it reads the `images` folder through the
+GitHub API and shows the image file inside it. `.png`, `.jpg`, `.jpeg`, `.webp`,
+`.gif`, `.avif` and `.bmp` are all accepted.
+
+- If there is a file named `photo.*`, that one is used first.
+- Otherwise the first image by name is used.
+- No renaming and no editing of `index.html` is needed when you add or swap a picture.
 
 ## How to use
 
